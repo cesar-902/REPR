@@ -1,28 +1,22 @@
 export enum LoadingState {
   IDLE = 'IDLE',
   PARSING = 'PARSING',
-  GENERATING = 'GENERATING',
-  COMPLETE = 'COMPLETE',
+  TRANSLATING = 'TRANSLATING', // New state for the translation phase
+  READING = 'READING', // Used for API generation state now
   ERROR = 'ERROR'
 }
 
 export interface VoiceOption {
   name: string;
-  id: string; // correlates to Gemini voice names
-  gender: 'Male' | 'Female';
+  id: string; // voiceURI or API voice name
+  lang: string;
+  default: boolean;
 }
 
-export const VOICE_OPTIONS: VoiceOption[] = [
-  { name: 'Puck', id: 'Puck', gender: 'Male' },
-  { name: 'Charon', id: 'Charon', gender: 'Male' },
-  { name: 'Kore', id: 'Kore', gender: 'Female' },
-  { name: 'Fenrir', id: 'Fenrir', gender: 'Male' },
-  { name: 'Zephyr', id: 'Zephyr', gender: 'Female' },
-];
-
-// Simplified type for the global PDF.js library loaded via script tag
+// Simplified type for global libraries loaded via CDN
 declare global {
   interface Window {
     pdfjsLib: any;
+    lamejs: any;
   }
 }

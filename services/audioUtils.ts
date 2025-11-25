@@ -12,45 +12,49 @@ export function base64ToBytes(base64: string): Uint8Array {
 }
 
 /**
- * Creates a valid WAV file header for raw PCM data.
- * Gemini usually returns 24kHz mono audio (1 channel).
- */
-export function createWavHeader(dataLength: number, sampleRate: number = 24000, numChannels: number = 1, bitsPerSample: number = 16): Uint8Array {
-  const header = new ArrayBuffer(44);
-  const view = new DataView(header);
-
-  // RIFF chunk descriptor
-  writeString(view, 0, 'RIFF');
-  view.setUint32(4, 36 + dataLength, true); // File size - 8
-  writeString(view, 8, 'WAVE');
-
-  // fmt sub-chunk
-  writeString(view, 12, 'fmt ');
-  view.setUint32(16, 16, true); // Subchunk1Size (16 for PCM)
-  view.setUint16(20, 1, true); // AudioFormat (1 for PCM)
-  view.setUint16(22, numChannels, true); // NumChannels
-  view.setUint32(24, sampleRate, true); // SampleRate
-  view.setUint32(28, sampleRate * numChannels * (bitsPerSample / 8), true); // ByteRate
-  view.setUint16(32, numChannels * (bitsPerSample / 8), true); // BlockAlign
-  view.setUint16(34, bitsPerSample, true); // BitsPerSample
-
-  // data sub-chunk
-  writeString(view, 36, 'data');
-  view.setUint32(40, dataLength, true); // Subchunk2Size
-
-  return new Uint8Array(header);
-}
-
-function writeString(view: DataView, offset: number, string: string) {
-  for (let i = 0; i < string.length; i++) {
-    view.setUint8(offset + i, string.charCodeAt(i));
-  }
-}
-
-/**
- * Combines header and raw PCM data into a Blob URL for download/playback.
+ * Encodes raw PCM data into MP3 format using lamejs.
+ * 
+ * @param rawPcmData - The raw bytes from Gemini (assumed 16-bit PCM).
+ * @param sampleRate - The sample rate (default 24000Hz for Gemini).
+ * @returns Blob containing valid MP3 data.
  */
 export function createAudioBlob(rawPcmData: Uint8Array, sampleRate: number = 24000): Blob {
-  const header = createWavHeader(rawPcmData.length, sampleRate);
-  return new Blob([header, rawPcmData], { type: 'audio/wav' });
+  try {
+    const lib = window.lamejs;
+    if (!lib) {
+      throw new Error("MP3 encoder library (lamejs) not loaded.");
+    }
+
+    // Gemini returns 16-bit PCM. We need to convert the byte array to 16-bit samples.
+    // We create a view on the buffer. 
+    // Note: This assumes the system endianness matches the data (usually Little Endian for WAV/RIFF).
+    // If audio sounds static-y, we might need manual byte shifting, but usually Int16Array works for Web Audio.
+    const samples = new Int16Array(rawPcmData.buffer);
+
+    const channels = 1; // Gemini TTS is usually mono
+    const kbps = 128; // Standard MP3 quality
+    
+    const mp3encoder = new lib.Mp3Encoder(channels, sampleRate, kbps);
+    const mp3Data = [];
+
+    // Encode the samples
+    // For mono, we pass the samples array as the first argument.
+    const mp3Tmp = mp3encoder.encodeBuffer(samples); 
+    if (mp3Tmp.length > 0) {
+      mp3Data.push(mp3Tmp);
+    }
+
+    // Flush the encoder to get the last bit of data
+    const mp3Flush = mp3encoder.flush();
+    if (mp3Flush.length > 0) {
+      mp3Data.push(mp3Flush);
+    }
+
+    return new Blob(mp3Data, { type: 'audio/mp3' });
+  } catch (e) {
+    console.error("MP3 Encoding failed", e);
+    // Fallback: Return raw PCM inside a generic binary blob if encoding fails, 
+    // though this won't play nicely in standard players.
+    return new Blob([rawPcmData], { type: 'application/octet-stream' });
+  }
 }

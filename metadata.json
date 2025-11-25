@@ -1,5 +1,5 @@
 {
-  "name": "audio descrição",
-  "description": "Convert PDF and TXT documents into natural sounding audio using Gemini AI. Listen online or download the audio file.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [],
+  "name": "audio bust",
+  "description": ""
 }
